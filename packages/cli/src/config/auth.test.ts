@@ -34,6 +34,8 @@ describe('validateAuthMethod', () => {
     delete process.env['ANTHROPIC_API_KEY'];
     delete process.env['ANTHROPIC_BASE_URL'];
     delete process.env['GOOGLE_API_KEY'];
+    delete process.env['ZAI_API_KEY'];
+    delete process.env['CUSTOM_ZAI_KEY'];
   });
 
   it('should return null for USE_OPENAI with default env key', () => {
@@ -162,6 +164,45 @@ describe('validateAuthMethod', () => {
     process.env['GOOGLE_API_KEY_VERTEX'] = 'vertex-key';
 
     expect(validateAuthMethod(AuthType.USE_VERTEX_AI)).toBeNull();
+  });
+
+  it('should return null for USE_ZAI with default env key', () => {
+    process.env['ZAI_API_KEY'] = 'fake-zai-key';
+    expect(validateAuthMethod(AuthType.USE_ZAI)).toBeNull();
+  });
+
+  it('should return an error message for USE_ZAI if no API key is available', () => {
+    expect(validateAuthMethod(AuthType.USE_ZAI)).toBe(
+      'ZAI_API_KEY environment variable not found (or set settings.security.auth.apiKey). Please set it in your .env file or environment variables.',
+    );
+  });
+
+  it('should return null for USE_ZAI with custom envKey from modelProviders', () => {
+    vi.mocked(settings.loadSettings).mockReturnValue({
+      merged: {
+        model: { name: 'glm-5' },
+        modelProviders: {
+          zai: [{ id: 'glm-5', envKey: 'CUSTOM_ZAI_KEY' }],
+        },
+      },
+    } as unknown as ReturnType<typeof settings.loadSettings>);
+    process.env['CUSTOM_ZAI_KEY'] = 'custom-zai-key';
+
+    expect(validateAuthMethod(AuthType.USE_ZAI)).toBeNull();
+  });
+
+  it('should return error with custom envKey hint for USE_ZAI when env var is missing', () => {
+    vi.mocked(settings.loadSettings).mockReturnValue({
+      merged: {
+        model: { name: 'glm-5' },
+        modelProviders: {
+          zai: [{ id: 'glm-5', envKey: 'CUSTOM_ZAI_KEY' }],
+        },
+      },
+    } as unknown as ReturnType<typeof settings.loadSettings>);
+
+    const result = validateAuthMethod(AuthType.USE_ZAI);
+    expect(result).toContain('CUSTOM_ZAI_KEY');
   });
 
   it('should use config.getModelsConfig().getModel() when Config is provided', () => {

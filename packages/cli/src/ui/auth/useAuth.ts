@@ -96,42 +96,52 @@ export const useAuthCommand = (
   );
 
   const handleAuthSuccess = useCallback(
-    async (authType: AuthType, credentials?: OpenAICredentials) => {
+    async (
+      authType: AuthType,
+      credentials?: OpenAICredentials,
+      persistToSettings?: boolean,
+    ) => {
       try {
-        const authTypeScope = getPersistScopeForModelSelection(settings);
+        // Only persist to settings when explicitly requested — i.e. when the user
+        // manually selects an auth type in the auth dialog. Automatic auth refreshes
+        // (e.g. during model switches) must NOT overwrite settings.json, as that would
+        // clobber the user's previously persisted auth type and model preferences.
+        if (persistToSettings) {
+          const authTypeScope = getPersistScopeForModelSelection(settings);
 
-        // Persist authType
-        settings.setValue(
-          authTypeScope,
-          'security.auth.selectedType',
-          authType,
-        );
-
-        // Persist model from ContentGenerator config (handles fallback cases)
-        // This ensures that when syncAfterAuthRefresh falls back to default model,
-        // it gets persisted to settings.json
-        const contentGeneratorConfig = config.getContentGeneratorConfig();
-        if (contentGeneratorConfig?.model) {
+          // Persist authType
           settings.setValue(
             authTypeScope,
-            'model.name',
-            contentGeneratorConfig.model,
+            'security.auth.selectedType',
+            authType,
           );
-        }
 
-        if (credentials?.apiKey != null) {
-          settings.setValue(
-            authTypeScope,
-            'security.auth.apiKey',
-            credentials.apiKey,
-          );
-        }
-        if (credentials?.baseUrl != null) {
-          settings.setValue(
-            authTypeScope,
-            'security.auth.baseUrl',
-            credentials.baseUrl,
-          );
+          // Persist model from ContentGenerator config (handles fallback cases)
+          // This ensures that when syncAfterAuthRefresh falls back to default model,
+          // it gets persisted to settings.json
+          const contentGeneratorConfig = config.getContentGeneratorConfig();
+          if (contentGeneratorConfig?.model) {
+            settings.setValue(
+              authTypeScope,
+              'model.name',
+              contentGeneratorConfig.model,
+            );
+          }
+
+          if (credentials?.apiKey != null) {
+            settings.setValue(
+              authTypeScope,
+              'security.auth.apiKey',
+              credentials.apiKey,
+            );
+          }
+          if (credentials?.baseUrl != null) {
+            settings.setValue(
+              authTypeScope,
+              'security.auth.baseUrl',
+              credentials.baseUrl,
+            );
+          }
         }
       } catch (error) {
         handleAuthFailure(error);
@@ -163,18 +173,6 @@ export const useAuthCommand = (
       logAuth(config, authEvent);
     },
     [settings, handleAuthFailure, config, addItem, onAuthChange],
-  );
-
-  const performAuth = useCallback(
-    async (authType: AuthType, credentials?: OpenAICredentials) => {
-      try {
-        await config.refreshAuth(authType);
-        handleAuthSuccess(authType, credentials);
-      } catch (e) {
-        handleAuthFailure(e);
-      }
-    },
-    [config, handleAuthSuccess, handleAuthFailure],
   );
 
   const isProviderManagedModel = useCallback(
@@ -242,16 +240,20 @@ export const useAuthCommand = (
             },
             settingsGenerationConfig,
           );
-          await performAuth(authType, credentials);
+          await config.refreshAuth(authType);
+          // User explicitly selected an auth type in the dialog → persist to settings.
+          await handleAuthSuccess(authType, credentials, true);
         }
         return;
       }
 
-      await performAuth(authType);
+      await config.refreshAuth(authType);
+      // User explicitly selected an auth type in the dialog → persist to settings.
+      await handleAuthSuccess(authType, undefined, true);
     },
     [
       config,
-      performAuth,
+      handleAuthSuccess,
       isProviderManagedModel,
       onAuthError,
       settings.merged.model?.generationConfig,

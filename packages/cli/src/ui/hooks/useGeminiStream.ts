@@ -862,6 +862,7 @@ export const useGeminiStream = (
       const formattedErrorText = parseAndFormatApiError(
         eventValue.error,
         config.getContentGeneratorConfig()?.authType,
+        config.getContentGeneratorConfig()?.baseUrl,
       );
 
       if (!isShowingAutoRetry) {
@@ -1460,6 +1461,7 @@ export const useGeminiStream = (
               text: parseAndFormatApiError(
                 getErrorMessage(error) || 'Unknown error',
                 config.getContentGeneratorConfig()?.authType,
+                config.getContentGeneratorConfig()?.baseUrl,
               ),
               hint: retryHint,
             });

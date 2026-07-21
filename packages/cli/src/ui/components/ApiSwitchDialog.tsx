@@ -11,6 +11,8 @@ import { theme } from '../semantic-colors.js';
 import { DescriptiveRadioButtonSelect } from './shared/DescriptiveRadioButtonSelect.js';
 import { parseKeysFile } from '../../utils/systemKeys.js';
 import type { ApiConfig } from '../../utils/systemKeys.js';
+import type { HealthResult } from '../../utils/apiHealth.js';
+import { useApiHealth } from '../hooks/useApiHealth.js';
 import { t } from '../../i18n/index.js';
 
 interface ApiSwitchDialogProps {
@@ -18,11 +20,38 @@ interface ApiSwitchDialogProps {
   onCancel: () => void;
 }
 
+/**
+ * Renders the reachability badge for a local endpoint.
+ *
+ * Cloud endpoints are not probed (see {@link useApiHealth}), so this only
+ * matters when `cfg.isLocal === true`. The "checking" state is shown both
+ * for in-flight probes and for the brief window before the first result
+ * arrives.
+ */
+function HealthBadge({
+  result,
+}: {
+  result?: HealthResult;
+}): React.JSX.Element | null {
+  const state = result?.state ?? 'checking';
+  switch (state) {
+    case 'ready':
+      return <Text color={theme.status.success}>[{t('ready to use')}]</Text>;
+    case 'down':
+      return <Text color={theme.status.error}>[{t('not working')}]</Text>;
+    case 'checking':
+      return <Text color={theme.status.warning}>[{t('checking')}…]</Text>;
+    default:
+      return null;
+  }
+}
+
 export function ApiSwitchDialog({
   onSelect,
   onCancel: _onCancel,
 }: ApiSwitchDialogProps): React.JSX.Element {
   const apiConfigs = useMemo(() => parseKeysFile().apiConfigs, []);
+  const { health } = useApiHealth(apiConfigs);
 
   const keysPath = '~/.xtread/keys';
 
@@ -35,7 +64,9 @@ export function ApiSwitchDialog({
           </Text>
         </Box>
         <Box marginTop={1} paddingLeft={2}>
-          <Text dimColor>{t('No API configurations found. Create one to get started.')}</Text>
+          <Text dimColor>
+            {t('No API configurations found. Create one to get started.')}
+          </Text>
         </Box>
         <Box marginTop={1} paddingLeft={2}>
           <Text dimColor>{t('Sample {{path}} file:', { path: keysPath })}</Text>
@@ -46,16 +77,16 @@ export function ApiSwitchDialog({
           <Text dimColor />
           <Text dimColor>{'# Named API configs for /api-switch'}</Text>
           <Text dimColor>{'[[api]]'}</Text>
-          <Text dimColor>{"  name = \"OpenAI Paid\""}</Text>
-          <Text dimColor>{"  api_key = \"sk-proj-...\""}</Text>
-          <Text dimColor>{"  base_url = \"https://api.openai.com/v1\""}</Text>
-          <Text dimColor>{"  model = \"gpt-4o\""}</Text>
+          <Text dimColor>{'  name = "OpenAI Paid"'}</Text>
+          <Text dimColor>{'  api_key = "sk-proj-..."'}</Text>
+          <Text dimColor>{'  base_url = "https://api.openai.com/v1"'}</Text>
+          <Text dimColor>{'  model = "gpt-4o"'}</Text>
           <Text dimColor />
           <Text dimColor>{'[[api]]'}</Text>
-          <Text dimColor>{"  name = \"Local Llama\""}</Text>
-          <Text dimColor>{"  api_key = \"ollama\""}</Text>
-          <Text dimColor>{"  base_url = \"http://localhost:1111/v1\""}</Text>
-          <Text dimColor>{"  is_local = true"}</Text>
+          <Text dimColor>{'  name = "Local Llama"'}</Text>
+          <Text dimColor>{'  api_key = "ollama"'}</Text>
+          <Text dimColor>{'  base_url = "http://localhost:1111/v1"'}</Text>
+          <Text dimColor>{'  is_local = true'}</Text>
         </Box>
         <Box marginTop={1} paddingLeft={2}>
           <Text dimColor>
@@ -66,31 +97,36 @@ export function ApiSwitchDialog({
     );
   }
 
-  const items = apiConfigs.map((cfg) => ({
-    key: cfg.name,
-    value: cfg.name,
-    title: (
-      <Box gap={1}>
-        <Text bold>{cfg.name}</Text>
-        {cfg.isLocal && (
-          <Text color={theme.status.success}>[local]</Text>
-        )}
-      </Box>
-    ),
-    description: (
-      <Box flexDirection="column" gap={0}>
-        <Text dimColor>{cfg.baseUrl ?? t('OpenAI default')}</Text>
-        {cfg.model && (
+  const items = apiConfigs.map((cfg) => {
+    const localBadge = cfg.isLocal
+      ? [
+          <Text color={theme.status.success} key="local-label">
+            [local]
+          </Text>,
+          ' ',
+          <HealthBadge result={health[cfg.name]} key={`health-${cfg.name}`} />,
+        ]
+      : [];
+
+    return {
+      key: cfg.name,
+      value: cfg.name,
+      title: <>{cfg.name} {...localBadge}</>,
+      description: (
+        <Box flexDirection="column" gap={0}>
+          <Text dimColor>{cfg.baseUrl ?? t('OpenAI default')}</Text>
+          {cfg.model && (
+            <Text dimColor>
+              {t('Model')}: {cfg.model}
+            </Text>
+          )}
           <Text dimColor>
-            {t('Model')}: {cfg.model}
+            {t('Key')}: {cfg.apiKey.slice(0, 4)}…{cfg.apiKey.slice(-4)}
           </Text>
-        )}
-        <Text dimColor>
-          {t('Key')}: {cfg.apiKey.slice(0, 4)}…{cfg.apiKey.slice(-4)}
-        </Text>
-      </Box>
-    ),
-  }));
+        </Box>
+      ),
+    };
+  });
 
   return (
     <Box flexDirection="column" paddingLeft={2}>

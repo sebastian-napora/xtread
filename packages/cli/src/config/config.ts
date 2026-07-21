@@ -53,6 +53,7 @@ import { loadSandboxConfig } from './sandboxConfig.js';
 import { appEvents } from '../utils/events.js';
 import { mcpCommand } from '../commands/mcp.js';
 import { channelCommand } from '../commands/channel.js';
+import { parseKeysFile } from '../utils/systemKeys.js';
 
 // UUID v4 regex pattern for validation
 const SESSION_ID_REGEX =
@@ -261,7 +262,8 @@ export async function parseArguments(): Promise<CliArgs> {
     })
     .option('proxy', {
       type: 'string',
-      description: 'Proxy for Xtread Code, like schema://user:password@host:port',
+      description:
+        'Proxy for Xtread Code, like schema://user:password@host:port',
     })
     .deprecateOption(
       'proxy',
@@ -435,8 +437,7 @@ export async function parseArguments(): Promise<CliArgs> {
         })
         .option('web-search-default', {
           type: 'string',
-          description:
-            'Default web search provider (tavily, google)',
+          description: 'Default web search provider (tavily, google)',
         })
         .option('screen-reader', {
           type: 'boolean',
@@ -1022,6 +1023,50 @@ export async function loadCliConfig(
   }
 
   const modelProvidersConfig = settings.modelProviders;
+
+  // Merge local models from keys file into modelProvidersConfig
+  // This ensures local models are always available in /model selection
+  try {
+    const { apiConfigs } = parseKeysFile();
+    const localModels = apiConfigs
+      .filter(
+        (config: {
+          isLocal?: boolean;
+          requiresAuth?: boolean;
+          baseUrl?: string;
+          model?: string;
+          name?: string;
+        }) =>
+          (config.isLocal || config.requiresAuth === false) &&
+          !!config.baseUrl &&
+          !!config.model &&
+          !!config.name,
+      )
+      .map((config) => ({
+        id: config.model!,
+        name: config.name!,
+        envKey: 'OPENAI_API_KEY',
+        baseUrl: config.baseUrl!,
+        description: `Local model: ${config.name!}`,
+        requiresAuth: false,
+      }));
+
+    if (localModels.length > 0 && modelProvidersConfig) {
+      // Ensure openai auth type exists in modelProvidersConfig
+      if (!modelProvidersConfig['openai']) {
+        modelProvidersConfig['openai'] = [];
+      }
+
+      // Add local models to openai auth type
+      // Prepend them so they appear first in the list
+      modelProvidersConfig['openai'] = [
+        ...localModels,
+        ...(modelProvidersConfig['openai'] || []),
+      ];
+    }
+  } catch {
+    // Errors are silently ignored - local models are optional
+  }
 
   const config = new Config({
     sessionId,

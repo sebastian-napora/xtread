@@ -80,6 +80,11 @@ export const AUTH_ENV_MAPPINGS = {
     baseUrl: [],
     model: ['GOOGLE_MODEL'],
   },
+  zai: {
+    apiKey: ['ZAI_API_KEY'],
+    baseUrl: ['ZAI_BASE_URL'],
+    model: ['ZAI_MODEL'],
+  },
 } as const satisfies Record<AuthType, AuthEnvMapping>;
 
 export const DEFAULT_MODELS = {

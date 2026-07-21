@@ -26,10 +26,94 @@ function getRateLimitMessage(authType?: AuthType): string {
   }
 }
 
+/**
+ * Checks if a URL points to a local endpoint (localhost or private IP range).
+ */
+function isLocalEndpoint(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname;
+
+    // Check for localhost
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    ) {
+      return true;
+    }
+
+    // Check for private IP ranges
+    if (hostname.startsWith('10.')) return true;
+    if (hostname.startsWith('172.')) {
+      const second = parseInt(hostname.split('.')[1] ?? '', 10);
+      if (second >= 16 && second <= 31) return true;
+    }
+    if (hostname.startsWith('192.168.')) return true;
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks if a string contains a connection error pattern.
+ */
+function containsConnectionErrorPattern(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes('fetch failed') ||
+    lower.includes('connection refused') ||
+    lower.includes('connection error') ||
+    lower.includes('etimedout') ||
+    lower.includes('econnreset') ||
+    lower.includes('eai_again') ||
+    lower.includes('ehostunreach') ||
+    lower.includes('enetunreach') ||
+    lower.includes('enotfound')
+  );
+}
+
+/**
+ * Detects if an error is a connection error (e.g., fetch failed, connection refused).
+ */
+function isConnectionError(error: unknown): boolean {
+  if (typeof error === 'string') {
+    return containsConnectionErrorPattern(error);
+  }
+  if (error instanceof Error) {
+    // Check the error message itself
+    if (containsConnectionErrorPattern(error.message)) {
+      return true;
+    }
+    // Also check the cause (e.g., APIConnectionError from OpenAI SDK wraps fetch errors)
+    if (error.cause) {
+      if (typeof error.cause === 'string') {
+        return containsConnectionErrorPattern(error.cause);
+      }
+      if (error.cause instanceof Error) {
+        return containsConnectionErrorPattern(error.cause.message);
+      }
+      if (typeof error.cause === 'object' && 'message' in error.cause) {
+        return containsConnectionErrorPattern(String(error.cause.message));
+      }
+    }
+  }
+  return false;
+}
+
 export function parseAndFormatApiError(
   error: unknown,
   authType?: AuthType,
+  baseUrl?: string,
 ): string {
+  // Check for connection errors to local endpoints - give more helpful message
+  if (baseUrl && isLocalEndpoint(baseUrl) && isConnectionError(error)) {
+    return `[API Error: Cannot connect to local model at ${baseUrl}.\nThe model server may not be running. Please start it with sparkrun or select another model with /model.]`;
+  }
+
   if (isStructuredError(error)) {
     // Qwen OAuth quota errors have their own user-friendly message; don't wrap them
     if (

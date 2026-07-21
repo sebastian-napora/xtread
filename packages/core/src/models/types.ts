@@ -58,6 +58,8 @@ export interface ModelConfig {
   capabilities?: ModelCapabilities;
   /** Generation configuration (sampling parameters) */
   generationConfig?: ModelGenerationConfig;
+  /** Whether this model requires API key authentication. Defaults to true. Set to false for local models that don't need auth. */
+  requiresAuth?: boolean;
 }
 
 /**

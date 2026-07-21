@@ -94,6 +94,7 @@ export function handleError(
   const errorMessage = parseAndFormatApiError(
     error,
     config.getContentGeneratorConfig()?.authType,
+    config.getContentGeneratorConfig()?.baseUrl,
   );
 
   if (config.getOutputFormat() === OutputFormat.JSON) {

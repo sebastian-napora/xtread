@@ -128,10 +128,10 @@ const PATTERNS: Array<[RegExp, TokenCount]> = [
   [/^deepseek/, LIMITS['128k']],
 
   // -------------------
-  // Zhipu GLM
+  // Zhipu GLM (used by Z.ai)
   // -------------------
   [/^glm-5/, 202_752 as TokenCount], // GLM-5: exact vendor limit
-  [/^glm-/, 202_752 as TokenCount], // GLM fallback: 128K
+  [/^glm-/, 202_752 as TokenCount], // GLM fallback: 200K (vendor-declared)
 
   // -------------------
   // MiniMax
@@ -180,9 +180,10 @@ const OUTPUT_PATTERNS: Array<[RegExp, TokenCount]> = [
   [/^deepseek-r1/, LIMITS['64k']],
   [/^deepseek-chat/, LIMITS['8k']],
 
-  // Zhipu GLM
+  // Zhipu GLM (used by Z.ai)
   [/^glm-5/, LIMITS['16k']],
-  [/^glm-4\.7/, LIMITS['16k']],
+  [/^glm-4\.[67]/, LIMITS['16k']],
+  [/^glm-4\.5/, LIMITS['16k']],
 
   // MiniMax
   [/^minimax-m2\.5/i, LIMITS['64k']],

@@ -23,6 +23,8 @@ export interface ApiConfig {
   model?: string;
   /** Whether this is a local/LLM endpoint (affects UI label) */
   isLocal?: boolean;
+  /** Whether this endpoint requires API key authentication. Defaults to true. Set to false for local models. */
+  requiresAuth?: boolean;
 }
 
 /**
@@ -79,12 +81,21 @@ export function parseKeysFile(): ParsedKeysFile {
   for (const filePath of candidates) {
     try {
       const content = readFileSync(filePath, 'utf8');
+      const lines = content.split('\n');
 
-      // First pass: collect legacy KEY=value lines (before any TOML section)
-      for (const line of content.split('\n')) {
-        const trimmed = line.trim();
+      // First pass: collect legacy KEY=value lines (before any TOML section).
+      // Also remembers where TOML content begins so the second pass only
+      // feeds valid TOML to the parser — mixing legacy `KEY=value` lines
+      // (which are NOT valid TOML unless the value is quoted) with `[[api]]`
+      // sections makes the whole document unparseable.
+      let tomlStartIndex = lines.length;
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
         if (!trimmed || trimmed.startsWith('#')) continue;
-        if (trimmed.startsWith('[')) break; // TOML section detected — stop legacy parsing
+        if (trimmed.startsWith('[')) {
+          tomlStartIndex = i;
+          break;
+        }
         const eqIndex = trimmed.indexOf('=');
         if (eqIndex < 0) continue;
         const key = trimmed.slice(0, eqIndex);
@@ -95,43 +106,51 @@ export function parseKeysFile(): ParsedKeysFile {
         }
       }
 
-      // Second pass: parse TOML [[api]] sections
-      const parsed = parseToml(content);
+      // Second pass: parse only the TOML portion (from the first `[` to EOF).
+      const tomlContent = lines.slice(tomlStartIndex).join('\n');
+      if (tomlContent.trim()) {
+        const parsed = parseToml(tomlContent);
 
-      if (parsed && typeof parsed === 'object') {
-        // Handle `[[api]]` (array of tables) and `api = [...]` (inline array)
-        const apiArray: unknown[] = [];
-        if (Array.isArray(parsed['api'])) {
-          apiArray.push(...parsed['api']);
-        }
-        if (Array.isArray(parsed['apis'])) {
-          apiArray.push(...parsed['apis']);
-        }
+        if (parsed && typeof parsed === 'object') {
+          // Handle `[[api]]` (array of tables) and `api = [...]` (inline array)
+          const apiArray: unknown[] = [];
+          if (Array.isArray(parsed['api'])) {
+            apiArray.push(...parsed['api']);
+          }
+          if (Array.isArray(parsed['apis'])) {
+            apiArray.push(...parsed['apis']);
+          }
 
-        for (const entry of apiArray) {
-          if (entry && typeof entry === 'object') {
-            const e = entry as Record<string, unknown>;
-            const name = typeof e['name'] === 'string' ? e['name'] : undefined;
-            const apiKey =
-              typeof e['api_key'] === 'string'
-                ? e['api_key']
-                : typeof e['apiKey'] === 'string'
-                  ? e['apiKey']
-                  : undefined;
-            if (name && apiKey) {
-              apiConfigs.push({
-                name,
-                apiKey,
-                baseUrl:
-                  typeof e['base_url'] === 'string'
-                    ? e['base_url']
-                    : typeof e['baseUrl'] === 'string'
-                      ? e['baseUrl']
+          for (const entry of apiArray) {
+            if (entry && typeof entry === 'object') {
+              const e = entry as Record<string, unknown>;
+              const name =
+                typeof e['name'] === 'string' ? e['name'] : undefined;
+              const apiKey =
+                typeof e['api_key'] === 'string'
+                  ? e['api_key']
+                  : typeof e['apiKey'] === 'string'
+                    ? e['apiKey']
+                    : undefined;
+              if (name && apiKey) {
+                apiConfigs.push({
+                  name,
+                  apiKey,
+                  baseUrl:
+                    typeof e['base_url'] === 'string'
+                      ? e['base_url']
+                      : typeof e['baseUrl'] === 'string'
+                        ? e['baseUrl']
+                        : undefined,
+                  model:
+                    typeof e['model'] === 'string' ? e['model'] : undefined,
+                  isLocal: e['is_local'] === true || e['isLocal'] === true,
+                  requiresAuth:
+                    e['requires_auth'] === false || e['requiresAuth'] === false
+                      ? false
                       : undefined,
-                model:
-                  typeof e['model'] === 'string' ? e['model'] : undefined,
-                isLocal: e['is_local'] === true || e['isLocal'] === true,
-              });
+                });
+              }
             }
           }
         }

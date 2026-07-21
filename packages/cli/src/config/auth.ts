@@ -21,6 +21,7 @@ const DEFAULT_ENV_KEYS: Record<string, string> = {
   [AuthType.USE_ANTHROPIC]: 'ANTHROPIC_API_KEY',
   [AuthType.USE_GEMINI]: 'GEMINI_API_KEY',
   [AuthType.USE_VERTEX_AI]: 'GOOGLE_API_KEY',
+  [AuthType.USE_ZAI]: 'ZAI_API_KEY',
 };
 
 /**
@@ -83,6 +84,17 @@ function hasApiKeyForAuth(
       hasKey: true,
       checkedEnvKey: modelConfig?.envKey ?? DEFAULT_ENV_KEYS[authType],
       isExplicitEnvKey: !!modelConfig?.envKey,
+    };
+  }
+
+  // Local models that don't require authentication (e.g., local LLM endpoints)
+  // have requiresAuth set to false in modelProviders or in the keys file config.
+  // Skip API key validation for these models.
+  if (modelConfig?.requiresAuth === false) {
+    return {
+      hasKey: true,
+      checkedEnvKey: undefined,
+      isExplicitEnvKey: false,
     };
   }
 
@@ -153,6 +165,43 @@ function getApiKeyError(
 }
 
 /**
+ * Checks if a URL points to a local endpoint (localhost or private IP range).
+ * Local endpoints typically don't require API key authentication.
+ */
+function isLocalBaseUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname;
+
+    // Check for localhost
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    ) {
+      return true;
+    }
+
+    // Check for private IP ranges
+    // 10.0.0.0/8
+    if (hostname.startsWith('10.')) return true;
+    // 172.16.0.0/12 (172.16.x.x - 172.31.x.x)
+    if (hostname.startsWith('172.')) {
+      const second = parseInt(hostname.split('.')[1] ?? '', 10);
+      if (second >= 16 && second <= 31) return true;
+    }
+    // 192.168.0.0/16
+    if (hostname.startsWith('192.168.')) return true;
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Validate that the required credentials and configuration exist for the given auth method.
  */
 export function validateAuthMethod(
@@ -163,6 +212,18 @@ export function validateAuthMethod(
   loadEnvironment(settings.merged);
 
   if (authMethod === AuthType.USE_OPENAI) {
+    // Get baseUrl from generation config, settings, or env
+    const generationConfig = config?.getModelsConfig().getGenerationConfig();
+    const baseUrl =
+      generationConfig?.baseUrl ??
+      settings.merged.security?.auth?.baseUrl ??
+      process.env['OPENAI_BASE_URL'];
+
+    // Local endpoints (localhost/private IPs) don't require API key
+    if (isLocalBaseUrl(baseUrl)) {
+      return null;
+    }
+
     const { hasKey, checkedEnvKey, isExplicitEnvKey } = hasApiKeyForAuth(
       authMethod,
       settings.merged,
@@ -230,6 +291,14 @@ export function validateAuthMethod(
     }
 
     process.env['GOOGLE_GENAI_USE_VERTEXAI'] = 'true';
+    return null;
+  }
+
+  if (authMethod === AuthType.USE_ZAI) {
+    const apiKeyError = getApiKeyError(authMethod, settings.merged, config);
+    if (apiKeyError) {
+      return apiKeyError;
+    }
     return null;
   }
 

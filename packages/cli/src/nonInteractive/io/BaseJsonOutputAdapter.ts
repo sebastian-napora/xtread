@@ -625,6 +625,7 @@ export abstract class BaseJsonOutputAdapter {
         const errorText = parseAndFormatApiError(
           event.value.error,
           this.config.getContentGeneratorConfig()?.authType,
+          this.config.getContentGeneratorConfig()?.baseUrl,
         );
         this.appendText(state, errorText, null);
         break;

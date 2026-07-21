@@ -168,6 +168,7 @@ export function ModelDialog({
       AuthType.USE_ANTHROPIC,
       AuthType.USE_GEMINI,
       AuthType.USE_VERTEX_AI,
+      AuthType.USE_ZAI,
     ];
 
     // Filter to only include authTypes that have registry models and maintain order
@@ -216,11 +217,7 @@ export function ModelDialog({
             <Text>
               <Text
                 bold
-                color={
-                  isRuntime
-                    ? theme.status.warning
-                    : theme.text.accent
-                }
+                color={isRuntime ? theme.status.warning : theme.text.accent}
               >
                 [{t2}]
               </Text>
@@ -365,11 +362,7 @@ export function ModelDialog({
           modelId = idx >= 0 ? selected.slice(idx + sep.length) : selected;
         }
 
-        await config.switchModel(
-          selectedAuthType,
-          modelId,
-          undefined,
-        );
+        await config.switchModel(selectedAuthType, modelId, undefined);
 
         if (!isRuntime) {
           const event = new ModelSlashCommandEvent(modelId);

@@ -1332,6 +1332,7 @@ describe('useGeminiStream', () => {
         expect(mockParseAndFormatApiError).toHaveBeenCalledWith(
           'Rate limit exceeded',
           mockAuthType,
+          undefined,
         );
       });
     });
@@ -2635,11 +2636,12 @@ describe('useGeminiStream', () => {
         expect(errorItem).toBeDefined();
       });
 
-      // Verify parseAndFormatApiError was called
-      expect(mockParseAndFormatApiError).toHaveBeenCalledWith(
-        { message: 'Test error' },
-        expect.any(String),
-      );
+      // Verify parseAndFormatApiError was called with the error and authType
+      expect(mockParseAndFormatApiError).toHaveBeenCalledTimes(2);
+      const firstCall = mockParseAndFormatApiError.mock.calls[0];
+      expect(firstCall[0]).toEqual({ message: 'Test error' });
+      expect(typeof firstCall[1]).toBe('string');
+      expect(firstCall[2]).toBeUndefined();
     });
 
     it('should clear static error when starting a new query', async () => {

@@ -6,8 +6,103 @@
       "Bash(sed *)",
       "Bash(python3 *)",
       "Bash(npm run *)",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(which *)",
+      "Bash(npm config *)",
+      "Bash(sudo *)",
+      "Bash(xtread *)",
+      "Bash(rm *)",
+      "Bash(grep *)",
+      "Bash(bash *)",
+      "Read(//home/sna/.xtread/**)",
+      "Read(//etc/xtread/**)",
+      "Bash(git stash)",
+      "Bash(readlink *)",
+      "Bash(npm link)",
+      "Bash(import *)",
+      "Bash(const *)",
+      "Bash(console.log)",
+      "Bash(eof)",
+      "Bash(curl *)",
+      "Bash(sparkrun *)",
+      "Bash(stat *)",
+      "Bash(chmod *)",
+      "Bash(timeout *)"
     ]
   },
-  "$version": 3
+  "modelProviders": {
+    "zai": [
+      {
+        "id": "glm-5.2",
+        "name": "GLM-5.2",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-5.2 from Z.ai — latest GLM model"
+      },
+      {
+        "id": "glm-5",
+        "name": "GLM-5",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-5 from Z.ai"
+      },
+      {
+        "id": "glm-4.7",
+        "name": "GLM-4.7",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-4.7 from Z.ai"
+      },
+      {
+        "id": "glm-4.6",
+        "name": "GLM-4.6",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-4.6 from Z.ai"
+      },
+      {
+        "id": "glm-4.5",
+        "name": "GLM-4.5",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-4.5 from Z.ai"
+      },
+      {
+        "id": "glm-5v-turbo",
+        "name": "GLM-5V-Turbo",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-5V Turbo — vision model from Z.ai"
+      },
+      {
+        "id": "glm-4.6v",
+        "name": "GLM-4.6V",
+        "envKey": "ZAI_API_KEY",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "description": "GLM-4.6V — vision model from Z.ai"
+      }
+    ],
+    "openai": [
+      {
+        "id": "MiniMax-M2.7",
+        "name": "MiniMax M2.7",
+        "envKey": "MINIMAX_API_KEY",
+        "baseUrl": "https://api.minimax.io/v1",
+        "description": "MiniMax MoE model with 196K context"
+      }
+    ]
+  },
+  "$version": 3,
+  "security": {
+    "auth": {
+      "selectedType": "openai",
+      "apiKey": "be852493d4ec4688866cb7fcdd41c1d3.OT02phZKg7p6JFJN",
+      "baseUrl": "https://api.z.ai/api/coding/paas/v4"
+    }
+  },
+  "model": {
+    "name": "MiniMax-M2.7"
+  }
 }

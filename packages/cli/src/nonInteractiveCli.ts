@@ -347,6 +347,7 @@ export async function runNonInteractive(
             const errorText = parseAndFormatApiError(
               event.value.error,
               config.getContentGeneratorConfig()?.authType,
+              config.getContentGeneratorConfig()?.baseUrl,
             );
             process.stderr.write(`${errorText}\n`);
             // Throw error to exit with non-zero code
@@ -513,6 +514,7 @@ export async function runNonInteractive(
                   const errorText = parseAndFormatApiError(
                     event.value.error,
                     config.getContentGeneratorConfig()?.authType,
+                    config.getContentGeneratorConfig()?.baseUrl,
                   );
                   process.stderr.write(`${errorText}\n`);
                   throw new Error(errorText);

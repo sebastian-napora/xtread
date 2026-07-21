@@ -15,6 +15,7 @@ import {
   DeepSeekOpenAICompatibleProvider,
   ModelScopeOpenAICompatibleProvider,
   OpenRouterOpenAICompatibleProvider,
+  ZAIOpenAICompatibleProvider,
   type OpenAICompatibleProvider,
   DefaultOpenAICompatibleProvider,
 } from './provider/index.js';
@@ -27,6 +28,7 @@ export {
   DashScopeOpenAICompatibleProvider,
   DeepSeekOpenAICompatibleProvider,
   OpenRouterOpenAICompatibleProvider,
+  ZAIOpenAICompatibleProvider,
 } from './provider/index.js';
 
 export { OpenAIContentConverter } from './converter.js';
@@ -85,6 +87,11 @@ export function determineProvider(
       contentGeneratorConfig,
       cliConfig,
     );
+  }
+
+  // Check for Z.ai provider
+  if (ZAIOpenAICompatibleProvider.isZAIProvider(config)) {
+    return new ZAIOpenAICompatibleProvider(contentGeneratorConfig, cliConfig);
   }
 
   // Default provider for standard OpenAI-compatible APIs

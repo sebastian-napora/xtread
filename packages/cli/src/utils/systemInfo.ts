@@ -159,7 +159,8 @@ export async function getExtendedSystemInfo(
   // Get base URL and apiKeyEnvKey if using OpenAI or Anthropic auth
   const contentGeneratorConfig =
     baseInfo.selectedAuthType === AuthType.USE_OPENAI ||
-    baseInfo.selectedAuthType === AuthType.USE_ANTHROPIC
+    baseInfo.selectedAuthType === AuthType.USE_ANTHROPIC ||
+    baseInfo.selectedAuthType === AuthType.USE_ZAI
       ? context.services.config?.getContentGeneratorConfig()
       : undefined;
   const baseUrl = contentGeneratorConfig?.baseUrl;

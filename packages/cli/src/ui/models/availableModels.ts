@@ -48,6 +48,19 @@ export function getAnthropicAvailableModelFromEnv(): AvailableModel | null {
     : null;
 }
 
+export function getZAIAvailableModelFromEnv(): AvailableModel | null {
+  const id = process.env['ZAI_MODEL']?.trim();
+  return id
+    ? {
+        id,
+        label: id,
+        get description() {
+          return t('Configured via ZAI_MODEL environment variable');
+        },
+      }
+    : null;
+}
+
 /**
  * Convert core AvailableModel to CLI AvailableModel format
  */
@@ -97,6 +110,10 @@ export function getAvailableModelsForAuthType(
     case AuthType.USE_ANTHROPIC: {
       const anthropicModel = getAnthropicAvailableModelFromEnv();
       return anthropicModel ? [anthropicModel] : [];
+    }
+    case AuthType.USE_ZAI: {
+      const zaiModel = getZAIAvailableModelFromEnv();
+      return zaiModel ? [zaiModel] : [];
     }
     default:
       return [];

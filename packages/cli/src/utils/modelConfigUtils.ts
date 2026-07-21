@@ -45,10 +45,54 @@ export interface ResolvedCliGenerationConfig {
   warnings: string[];
 }
 
+/**
+ * Checks if a URL points to a local endpoint (localhost or private IP range).
+ * Local endpoints typically don't require API key authentication.
+ */
+function isLocalEndpoint(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname;
+
+    // Check for localhost
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    ) {
+      return true;
+    }
+
+    // Check for private IP ranges
+    // 10.0.0.0/8
+    if (hostname.startsWith('10.')) return true;
+    // 172.16.0.0/12 (172.16.x.x - 172.31.x.x)
+    if (hostname.startsWith('172.')) {
+      const second = parseInt(hostname.split('.')[1] ?? '', 10);
+      if (second >= 16 && second <= 31) return true;
+    }
+    // 192.168.0.0/16
+    if (hostname.startsWith('192.168.')) return true;
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function getAuthTypeFromEnv(): AuthType | undefined {
   // OpenAI-compatible: require apiKey + baseUrl; model is optional
   // (model can come from settings, modelProviders, or be auto-detected later)
+  // Local endpoints (localhost/private IPs) don't require API key
   if (process.env['OPENAI_API_KEY'] && process.env['OPENAI_BASE_URL']) {
+    return AuthType.USE_OPENAI;
+  }
+
+  // Allow local endpoints without API key
+  const baseUrl = process.env['OPENAI_BASE_URL'];
+  const apiKey = process.env['OPENAI_API_KEY'];
+  if (baseUrl && isLocalEndpoint(baseUrl) && (!apiKey || apiKey === 'none')) {
     return AuthType.USE_OPENAI;
   }
 

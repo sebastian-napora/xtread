@@ -33,6 +33,7 @@ import { resolveEnvVarsInObject } from '../utils/envVarResolver.js';
 import { setNestedPropertySafe } from '../utils/settingsUtils.js';
 import { customDeepMerge } from '../utils/deepMerge.js';
 import { updateSettingsFilePreservingFormat } from '../utils/commentJson.js';
+import { parseKeysFile } from '../utils/systemKeys.js';
 import { runMigrations, needsMigration } from './migration/index.js';
 import {
   V1_TO_V2_MIGRATION_MAP,
@@ -608,6 +609,106 @@ export function loadEnvironment(settings: Settings): void {
         process.env[key] = value;
       }
     }
+  }
+
+  // Step 3: Auto-configure local models from keys file when no API key is present
+  // This allows using local LLM endpoints without any API key configuration
+  autoConfigureLocalModels();
+}
+
+/**
+ * Auto-configures local models from the keys file when no API key is present.
+ * Sets OPENAI_BASE_URL and OPENAI_MODEL environment variables for the first
+ * local model found that doesn't require authentication.
+ */
+function autoConfigureLocalModels(): void {
+  // Skip if OPENAI_BASE_URL is already set to a local endpoint
+  // (user has explicitly configured a local model)
+  if (process.env['OPENAI_BASE_URL']) {
+    // Check if it's a local endpoint
+    if (isLocalEndpoint(process.env['OPENAI_BASE_URL'])) {
+      // Local endpoint already configured, ensure OPENAI_MODEL is set if possible
+      if (!process.env['OPENAI_MODEL']) {
+        try {
+          const { apiConfigs } = parseKeysFile();
+          const localModel = apiConfigs.find(
+            (config: {
+              isLocal?: boolean;
+              requiresAuth?: boolean;
+              baseUrl?: string;
+            }) => config.isLocal || config.requiresAuth === false,
+          );
+          if (localModel?.model) {
+            process.env['OPENAI_MODEL'] = localModel.model;
+          }
+        } catch {
+          // Ignore errors
+        }
+      }
+    }
+    return;
+  }
+
+  // Only auto-configure if no cloud API keys are set (local models take precedence)
+  // We still allow auto-config even if OPENAI_API_KEY is set if it's just a placeholder
+  const hasCloudApiKeys =
+    process.env['DASHSCOPE_API_KEY'] ||
+    process.env['GEMINI_API_KEY'] ||
+    (process.env['OPENAI_API_KEY'] &&
+      process.env['OPENAI_API_KEY'] !== 'none' &&
+      process.env['OPENAI_API_KEY'] !== '');
+
+  if (hasCloudApiKeys) {
+    return;
+  }
+
+  try {
+    const { apiConfigs } = parseKeysFile();
+
+    // Find the first local model that doesn't require auth
+    const localModel = apiConfigs.find(
+      (config: { isLocal?: boolean; requiresAuth?: boolean }) =>
+        config.isLocal || config.requiresAuth === false,
+    );
+
+    if (localModel?.baseUrl && localModel?.model) {
+      process.env['OPENAI_BASE_URL'] = localModel.baseUrl;
+      process.env['OPENAI_MODEL'] = localModel.model;
+    }
+  } catch {
+    // Errors are silently ignored - local models are optional
+  }
+}
+
+/**
+ * Checks if a URL points to a local endpoint (localhost or private IP range).
+ */
+function isLocalEndpoint(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname;
+
+    // Check for localhost
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    ) {
+      return true;
+    }
+
+    // Check for private IP ranges
+    if (hostname.startsWith('10.')) return true;
+    if (hostname.startsWith('172.')) {
+      const second = parseInt(hostname.split('.')[1] ?? '', 10);
+      if (second >= 16 && second <= 31) return true;
+    }
+    if (hostname.startsWith('192.168.')) return true;
+
+    return false;
+  } catch {
+    return false;
   }
 }
 
